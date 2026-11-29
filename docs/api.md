@@ -152,7 +152,7 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 | `Migrate(ctx, pool, Migrations)` | Applies, in name order, every file not yet in `<schema>.schema_migrations`, each in its own transaction, under the lock so replicas take turns. A recorded name is the file's path, such as `migrations/0001_init.sql`, so files are never renamed |
 | `IsUniqueViolation(err, constraint)` | Whether `err` broke that unique index |
 
-Lock keys only need to differ within one database, but each service has its own so a shared database stays safe: auth-server `7410_0001`, t10-collab `0002`, workbench `0003`, t10-agent-control `0005`, t10-console and t10-automations `0008`, t10-knowledge `0010`, t10-property `0011`.
+Lock keys only need to differ within one database, but each service has its own so a shared database stays safe: auth-server `7410_0001`, t10-collab `0002`, workbench `0003`, t10-agent-control `0005`, t10-console and t10-automations `0008`, t10-knowledge `0010`, t10-property `0011`, t10-sessions `0012`.
 
 ### `telemetry`
 
