@@ -8,7 +8,7 @@ summary: "t10-modkit's packages, what each exports, and the rules for using them
 
 # t10-modkit API
 
-The reference for t10-modkit's packages: what each exports and the rules for using it. It's a library, with no service. Consumers carry a snapshot in `third_party/t10-modkit` (Go) or `web/src/kit/` (the web kit), made by the workspace's `scripts/sync-modkit.sh`; `make check` fails when one drifts, so change it here.
+The reference for t10-modkit's packages: what each exports and the rules for using it. It's a library, with no service. Consumers carry a snapshot in `third_party/t10-modkit` (Go) or `web/src/kit/` (the web kit), made by the workspace's `scripts/sync-modkit.sh`. A Go snapshot holds only the packages its repo imports, with what those import here, so a package's change reaches only the repos that use it; `make check` fails when one drifts, so change it here.
 
 ## Go packages
 

@@ -16,7 +16,7 @@ summary: "Why the module and verifier packages live in t10-modkit, published by 
   - `verifier`: copied from `auth-server@95e9f9b`.
 
   Modules reach it with `replace t10kit => …` locally, and in Docker through a `kit` build context.
-- **t10-modkit** (Go 1.27.4) is private on GitHub with no tags. It reaches 13 workspace repos as `third_party/t10-modkit` snapshots, kept equal by `scripts/check-modkit.sh`.
+- **t10-modkit** (Go 1.27.4) is private on GitHub with no tags. It reaches 13 workspace repos as `third_party/t10-modkit` snapshots, kept equal by `scripts/check-modkit.sh`. (Since Nov 29, 2026, `scope-modkit-snapshots`: 12 consumers, each carrying only the packages it imports.)
 - **Both kits' copies have drifted from their sources:** `frame.go` and `verifier.go` differ from the current t10-modkit and auth-server versions.
 
 ## Goals / Non-Goals
@@ -82,7 +82,7 @@ Template pages move to modkit's current `frame`. Where the copy at `0efa4a6` dif
 - **[Something private in modkit's history]** → A secret scan of the full history and a manual review before the visibility flip. If anything turns up, publish a fresh history from a reviewed tree rather than the old one.
 - **[Projects can't build if GitHub or the Go proxy is down]** → Go's module proxy and checksum database cache public modules, and Docker's Go cache persists between builds. A project can still vendor (`go mod vendor`) if it must build offline.
 - **[`module` behaves subtly differently after the rebuild on modkit packages]** → The kit's existing tests (`module_test.go`, `web_test.go`, `service_test.go`) move with it and must pass unchanged. kuaidan-sales's `make verify` on the release candidate is the acceptance test.
-- **[Two ways to pin modkit: snapshots in the workspace, tags in projects]** → `check-modkit.sh` holds the snapshots equal to source. Moving the workspace to tags is the follow-up `modkit-by-tag`.
+- **[Two ways to pin modkit: snapshots in the workspace, tags in projects]** → `check-modkit.sh` holds the snapshots equal to source, each to the packages its repo imports. Moving the workspace to tags is the follow-up `modkit-by-tag`.
 
 ## Migration Plan
 
