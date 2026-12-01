@@ -234,6 +234,7 @@ A copy of `auth-server/verifier`, because Go can't import `t10-auth-server`; the
 | Name | Does |
 | --- | --- |
 | `New(Config)`, `Verify(ctx, token)` | A verifier, and a token's `Identity`: a person, an agent acting for one, or a service |
+| `Identity.Platform`, `PlatformTenant` | True only for a delegated token from a platform grant: the signed `plat` claim, a root grant auth-server reports as `platform`, and the reserved tenant `platform`. Check this, never the tenant string |
 
 ### `httpjson`
 
