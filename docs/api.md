@@ -156,11 +156,13 @@ Lock keys only need to differ within one database, but each service has its own 
 
 ### `telemetry`
 
-Request traces over OTLP/HTTP, as [ARCHITECTURE.md](../../ARCHITECTURE.md#telemetry) asks of every service. Spans carry routes and identifiers, never a query string or a body. With no endpoint it does nothing.
+Request traces over OTLP/HTTP, and their IDs on log lines, as [ARCHITECTURE.md](../../ARCHITECTURE.md#telemetry) asks of every service. Spans and lines carry routes and identifiers, never a query string or a body. With no endpoint it exports nothing, but still gives every request a trace ID and puts it on the lines logged with the request's context.
 
 | Name | Does |
 | --- | --- |
-| `Setup(ctx, service, endpoint, options...)` | Names the service, sets the W3C propagator and starts the exporter at `endpoint` + `/v1/traces`. Returns a shutdown that flushes. A bad endpoint logs and leaves tracing off; it never stops the service. Options reach the tracer provider |
+| `Setup(ctx, service, endpoint, options...)` | Names the service, sets the W3C propagator, installs the log handler as the default and starts the exporter at `endpoint` + `/v1/traces`. Returns a shutdown that flushes. With no endpoint, or a bad one (which it logs), it installs a tracer provider with no exporter, so requests still get trace IDs; it never stops the service. Options reach the tracer provider |
+| `LogHandler(next)`, `InstallLogHandler()` | A `slog.Handler` that adds `trace_id` from the span in a record's context and `tenant_id` from `WithTenant` to each line logged with a context (`slog.InfoContext`, not `slog.Info`). `InstallLogHandler`, which `Setup` calls, wraps the default logger's handler, or slog's built-in one as a text handler on stderr |
+| `WithTenant(ctx, tenant)`, `Tenant(ctx)` | Marks a context with the tenant a request acts in, once its auth knows it, for the log handler. Only an identifier is kept |
 | `Wrap(pattern, handler, options...)` | Traces one route, registered on a mux so the span is named by its pattern, and marks `t10.session.id` from `X-Session-ID` |
 | `WrapAll(handler)` | The same around a whole mux: each span is renamed after the route that matched |
 | `Inject(ctx, header)` | Puts the trace into an outgoing request as `traceparent` |
