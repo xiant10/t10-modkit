@@ -354,18 +354,19 @@ func SanitizeTenant(core Descriptor, t Tenant) (Tenant, []string) {
 			}
 			for _, e := range layer.ValueInfo[prop] {
 				n := len(problems)
+				where := name + ".value_info." + prop + variantNote(e.Variant)
 				if !slices.Contains(valuesOf(prop), e.Value) {
-					fail("%s.value_info.%s: %q isn't one of its values", name, prop, e.Value)
+					fail("%s: %q isn't one of its values", where, e.Value)
 				}
 				switch {
 				case e.Variant == "":
 				case ot.VariantBy == "":
-					fail("%s.value_info.%s: names a variant, but %s has no variant_by", name, prop, name)
+					fail("%s: names a variant, but %s has no variant_by", where, name)
 				case !slices.Contains(variants, e.Variant):
-					fail("%s.value_info.%s: variant %q isn't one of %s.%s's values", name, prop, e.Variant, name, ot.VariantBy)
+					fail("%s: variant %q isn't one of %s.%s's values", where, e.Variant, name, ot.VariantBy)
 				}
 				if utf8.RuneCountInString(e.Label) > maxLabel || utf8.RuneCountInString(e.LabelZh) > maxLabel {
-					fail("%s.value_info.%s: %q has a label longer than %d characters", name, prop, e.Value, maxLabel)
+					fail("%s: %q has a label longer than %d characters", where, e.Value, maxLabel)
 				}
 				if len(problems) == n {
 					if kept.ValueInfo == nil {
@@ -437,6 +438,14 @@ func SanitizeTenant(core Descriptor, t Tenant) (Tenant, []string) {
 	return out, problems
 }
 
+// variantNote names a variant in a problem, such as the item type a value belongs to.
+func variantNote(variant string) string {
+	if variant == "" {
+		return ""
+	}
+	return " (" + variant + ")"
+}
+
 // maxLabel is the longest a label may be, as the schema's.
 const maxLabel = 80
 
@@ -445,7 +454,7 @@ const maxLabel = 80
 // its variant, a variant only on a type with variant_by, and agent never or
 // nothing.
 func checkTransition(fail func(string, ...any), typeName, prop string, tr Transition, ot ObjectTypeInfo, values, variants []string, ofVariant func(variant string, values []string) []string) {
-	where := typeName + ".transitions." + prop
+	where := typeName + ".transitions." + prop + variantNote(tr.Variant)
 	p, ok := ot.Properties[prop]
 	switch {
 	case !ok || p.Type != Enum:
