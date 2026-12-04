@@ -203,12 +203,30 @@ ontology.Mount(mux, reg.Routes())
 | `IsAgent(ctx)`, `Masked` | Whether a call came through the tools, and what an agent sees in place of a sensitive value |
 | `ProposalStore`, `UndoStore`, `ProposalLife`, `ProposalLimit` | Where drafts, undo entries and idempotent answers live, the module's own database. Drafts last 7 days, 50 open per person. An idempotent action claims its key before it runs, so two requests with one key never both apply it: the second answers 409 `request_in_progress` until the first has answered. A failed apply gives the key back; one that failed after its change keeps it claimed. A key covers the module, so on another action it's `idempotency_conflict`. A draft keeps its object's revision, and confirming one whose object changed is `stale_revision` unless the body names the current one. An undo is marked started, then reverted after its compensating change, so one that was interrupted runs again: `Revert` writes its change at most once per `Undoing.ID` and answers `ErrUndone` when it already has. An entry records the agent when an agent applied it with `_act`, and `OpenUndos` lists a person's entries still undoable, for `GET /v1/undo` (since v0.4.0). Any action given a key replays it, not only idempotent ones. Every action an agent applies with `_act` is a `DoneEntry` (`SaveDone`, `RecentDone`), for `GET /v1/done`, 7 days, swept after 30; a registry with any agent action needs the Undo store (since v0.5.0). `Input.AutoApply` tells the module's `Apply` an agent applied a `propose` action with no draft, for its audit |
 
+A `Search` over the module's own table, scope first, and one over rows in memory:
+
+```go
+Search: func(ctx context.Context, c Caller, q ontology.Query) ([]Deal, error) {
+	a := &search.Args{First: 2} // $1 is the tenant
+	s, err := search.Compile(q, search.Columns{"name": {Expr: "d.name"}, "updated_at": {Expr: "d.updated_at"}}, "d.id", a)
+	if err != nil {
+		return nil, err
+	}
+	return db.Deals(ctx, "d.tenant_id = $1 AND "+s.Where, s.OrderBy, q.Limit+1, append([]any{c.TenantID}, a.Values...)...)
+},
+// or, for rows already the caller's:
+Search: func(_ context.Context, c Caller, q ontology.Query) ([]Note, error) {
+	return search.Rows(store.Visible(c), func(n Note) string { return n.ID }, noteFacts, q), nil
+},
+```
+
 The flows are the registry's: confirming applies under the person's current rights with `via: "proposal"`; only the person an action was applied for can undo it, within its window, once; an idempotent action's replay answers the first result after checking rights again. Each store keeps the same rules.
 
 | Package | Does |
 | --- | --- |
 | `ontology/proposals` | `Memory`, and `Postgres{Pool, Schema}` over `<schema>.ontology_proposals`. `Migrations(schema, lock)` is its migration for `pgdb.Migrate`, in the module's own schema with the module's lock key |
 | `ontology/undo` | `Memory`, and `Postgres{Pool, Schema}` over `<schema>.ontology_undo`, `ontology_replays` and `ontology_done`, with `Migrations(schema, lock)` |
+| `ontology/search` | A search's filter, sort, cursor and free text, run the same way in SQL or in memory (since v0.9.0): by the sort property, then by ID, both in the sort's direction, by ID ascending with no sort, and up to `Limit+1` records after the cursor. `Compile(q, cols, id, &Args{First: n})` answers `SQL{Where, OrderBy}` over `Columns` (`{Expr, Sort, Null, Cast, Unsorted}` per property), with every value a placeholder numbered from `First`, after the module's own; a filter on a property it leaves out, or a sort on an `Unsorted` one, is 400 `filter_not_allowed`. `Where`, `Order` and `Text` are its parts, for a count. `Rows(rows, id, facts, q)` runs the same search over rows already in scope, with `facts` the row's values as `View` gives them; a missing value sorts first, as a column whose `Null` is its lowest value does in SQL. `Links(rows, page)` pages a link's rows by ID. `Match` and `Compare` are its filter and order |
 | `ontology/client` | The Go client: `Client{Modules, Versions}` with `Load`, `Describe`, `Search`, `Get`, `Links`, `Resolve` (grouped by module, in the order given, naming the modules that didn't answer), `Validate`, `Apply`, `Undo`, `Undos`, `Proposals`, `Confirm`, `Dismiss`. It calls with the person's own token for this request, and refuses a delegated token (`act` or `grant` claim) or a service's own (no session) with `person_token_required` before sending. Errors keep their status and code, and their `Errors`, `Revision`, `Needs` and `Allowed` |
 
 `ontology/testdata/ledgermod` is a small in-memory test module shaped like a sales module: private rows per rep, a pack as its tenant layer (with fields per stakeholder `type`, its variants), a ledger with derived `stage`, `score` and `band`, `record.add` at `undoable`, text search and a `Count` on deals, and `Titles` for collab work items. The package's tests run every scenario the workspace's specs name for sales against it, and `ledgermod/stub` serves it over HTTP for the workspace's conformance suite. `ontology/testdata/client/fixture.json` is answers recorded from it, which both clients replay (`ONTOLOGY_RECORD=1 go test ./ontology/client` records it again).
