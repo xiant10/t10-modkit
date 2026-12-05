@@ -17,6 +17,9 @@ import (
 // the grant acts for, narrowed by it, and calls Run with the agent's name.
 type Tool[C any] struct {
 	docsmcp.Tool
+	// Meta is the tool's MCP _meta: OntologyMeta names its module and role.
+	// A module's MCP list passes it on.
+	Meta map[string]any
 	// Run answers an MCP tools/call result: content marked as data, or
 	// isError with "code: message".
 	Run func(ctx context.Context, c C, agent string, args json.RawMessage) map[string]any
