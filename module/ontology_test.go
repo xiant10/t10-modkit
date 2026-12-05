@@ -125,7 +125,7 @@ func TestOntologyAutoApply(t *testing.T) {
 	if got := fmtJSON(body); !strings.Contains(got, "not_allowed_for_agents") {
 		t.Errorf("crm_act without crm:apply: %s", got)
 	}
-	_, body = serve(t, m, "POST", "/mcp", "agent", call("crm_describe", `{}`))
+	_, body = serve(t, m, "POST", "/mcp", "agent", call("crm_describe", `{"types":["note"]}`))
 	if got := fmtJSON(body); !strings.Contains(got, `\"agent_applies\":false`) {
 		t.Errorf("crm_describe without crm:apply: %s", got)
 	}
@@ -136,7 +136,7 @@ func TestOntologyAutoApply(t *testing.T) {
 			t.Errorf("crm_act with crm:apply: %s", got)
 		}
 	}
-	_, body = serve(t, m, "POST", "/mcp", "agent-apply", call("crm_describe", `{}`))
+	_, body = serve(t, m, "POST", "/mcp", "agent-apply", call("crm_describe", `{"types":["note"]}`))
 	if got := fmtJSON(body); !strings.Contains(got, `\"agent_applies\":true`) {
 		t.Errorf("crm_describe with crm:apply: %s", got)
 	}
