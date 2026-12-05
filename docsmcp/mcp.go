@@ -38,6 +38,8 @@ type Tool struct {
 	Description string         `json:"description"`
 	Action      string         `json:"action,omitempty"`
 	InputSchema map[string]any `json:"inputSchema"`
+	// Meta is the tool's MCP _meta, such as the ontology's "t10/ontology".
+	Meta map[string]any `json:"_meta,omitempty"`
 }
 
 // Handler answers MCP over Streamable HTTP at Route.

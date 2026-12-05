@@ -77,7 +77,7 @@ func (m *Module) ontologyTools() []Tool {
 	var tools []Tool
 	for _, t := range m.Ontology.Tools() {
 		run := t.Run
-		tools = append(tools, Tool{Name: t.Name, Description: t.Description, Action: t.Action, Schema: t.InputSchema,
+		tools = append(tools, Tool{Name: t.Name, Description: t.Description, Action: t.Action, Schema: t.InputSchema, Meta: t.Meta,
 			ReadOnly: t.Action == m.ID+":read",
 			result: func(ctx context.Context, c Caller, args json.RawMessage) map[string]any {
 				return run(ontology.WithAgentGrant(ctx, c.AgentAllows), c, c.Agent, args)
