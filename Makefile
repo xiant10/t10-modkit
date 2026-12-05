@@ -22,7 +22,7 @@ test: test-web
 
 # The web kit's ontology client, against the Go client's recorded answers (Node 24).
 test-web:
-	node --test ontology/testdata/client/replay.test.ts
+	node --test ontology/testdata/client/replay.test.ts ontology/testdata/merged/merge.test.ts
 
 # Each test rebuilds its schema, so packages run one at a time.
 test-db:
