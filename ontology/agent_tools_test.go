@@ -493,3 +493,12 @@ func toolList(w *world) []any {
 	}
 	return out
 }
+
+// Harnesses show a tool's description in full, so each stays short.
+func TestToolDescriptionsAreShort(t *testing.T) {
+	for _, tool := range ledgermod.New(time.Now).Registry.Tools() {
+		if n := len(tool.Description); n > 1000 {
+			t.Errorf("%s's description is %d bytes", tool.Name, n)
+		}
+	}
+}
