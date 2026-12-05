@@ -22,7 +22,10 @@ type Tool struct {
 	// ReadOnly tells harnesses the tool changes nothing.
 	ReadOnly bool
 	Schema   map[string]any
-	Run      func(ctx context.Context, c Caller, args json.RawMessage) (any, error)
+	// Meta is listed as the tool's _meta: the ontology's generated tools name
+	// their module and role there.
+	Meta map[string]any
+	Run  func(ctx context.Context, c Caller, args json.RawMessage) (any, error)
 	// result answers the MCP result itself, for the ontology's generated tools.
 	result func(ctx context.Context, c Caller, args json.RawMessage) map[string]any
 }
@@ -99,8 +102,12 @@ func (m *Module) mcp(w http.ResponseWriter, r *http.Request) {
 	case "tools/list":
 		listed := []map[string]any{}
 		for _, t := range m.tools() {
-			listed = append(listed, map[string]any{"name": t.Name, "description": t.Description, "inputSchema": t.Schema,
-				"annotations": map[string]any{"readOnlyHint": t.ReadOnly}})
+			entry := map[string]any{"name": t.Name, "description": t.Description, "inputSchema": t.Schema,
+				"annotations": map[string]any{"readOnlyHint": t.ReadOnly}}
+			if len(t.Meta) > 0 {
+				entry["_meta"] = t.Meta
+			}
+			listed = append(listed, entry)
 		}
 		rpcResult(w, message.ID, map[string]any{"tools": listed})
 	case "tools/call":

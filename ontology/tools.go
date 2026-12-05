@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/xiant10/t10-modkit/docsmcp"
@@ -141,7 +142,22 @@ func (r *Registry[C]) Tools() []Tool[C] {
 			Run: r.toolAct,
 		})
 	}
+	for i := range tools {
+		tools[i].Meta = r.toolMeta(strings.TrimPrefix(tools[i].Name, p+"_"))
+	}
 	return tools
+}
+
+// OntologyMeta is the _meta key a generated tool names its module and role
+// under, so a gateway finds a module's get tool without a naming convention.
+const OntologyMeta = "t10/ontology"
+
+// ReservedPrefix is the prefix no module may take: the gateway's own tools,
+// such as object_get, use it.
+const ReservedPrefix = "object"
+
+func (r *Registry[C]) toolMeta(role string) map[string]any {
+	return map[string]any{OntologyMeta: map[string]any{"module": r.opts.Module, "tool": role}}
 }
 
 func schema(required []string, properties map[string]any) map[string]any {

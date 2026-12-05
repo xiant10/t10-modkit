@@ -2,6 +2,7 @@ package module
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -156,6 +157,40 @@ func TestOntologyToolsRefuseMissingArguments(t *testing.T) {
 		_, body := serve(t, m, "POST", "/mcp", "agent", call(name, `{}`))
 		if got := fmtJSON(body); !strings.Contains(got, "invalid_arguments") {
 			t.Errorf("%s without its required argument: %s", name, got)
+		}
+	}
+}
+
+// A generated tool lists _meta naming its module and role; a hand-written one lists none.
+func TestGeneratedToolsListTheirMeta(t *testing.T) {
+	m := withOntology(Fake{Caller: admin})
+	_, body := serve(t, m, "POST", "/mcp", "", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	var out struct {
+		Result struct {
+			Tools []struct {
+				Name string         `json:"name"`
+				Meta map[string]any `json:"_meta"`
+			} `json:"tools"`
+		} `json:"result"`
+	}
+	raw, _ := json.Marshal(body)
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Result.Tools) == 0 {
+		t.Fatalf("no tools listed: %s", raw)
+	}
+	for _, tool := range out.Result.Tools {
+		meta, _ := tool.Meta["t10/ontology"].(map[string]any)
+		switch tool.Name {
+		case "crm_get":
+			if meta["module"] != "crm" || meta["tool"] != "get" {
+				t.Errorf("crm_get _meta = %v", tool.Meta)
+			}
+		case "crm_echo":
+			if tool.Meta != nil {
+				t.Errorf("crm_echo lists _meta %v", tool.Meta)
+			}
 		}
 	}
 }
