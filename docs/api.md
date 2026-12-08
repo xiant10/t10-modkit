@@ -277,12 +277,12 @@ The optional `groups` feature of the module contract ([`contracts/module/README.
 | --- | --- |
 | `ParseModules(s)` | Reads `id=url,id=url` (`GROUP_MODULES`) |
 | `NewClient(modules, token, httpClient)` | A client asking those modules with the service's own token |
-| `Client.MembersOf(ctx, tenant, principal)` | Every group the principal is in, across the modules whose manifest lists `groups`. Any module failing fails the call (`ErrUnavailable`, or `ErrForbidden` for a refused reader), so an outage never reads as having left a group |
-| `Client.GroupsOf(ctx, tenant, ref)` | The groups a record belongs to, from the module its reference's first segment names. A module not configured, or not listing `groups`, has none and isn't called |
+| `Client.MembersOf(ctx, tenant, principal)` | Every group the principal is in, across the configured modules. Any module failing fails the call (`ErrUnavailable`, or `ErrForbidden` for a refused reader), so an outage never reads as having left a group |
+| `Client.GroupsOf(ctx, tenant, ref)` | The groups a record belongs to, from the module its reference's first segment names. A module not configured has none and isn't called; one answering `404` has none |
 | `ParseReaders(s)`, `Reader(identity, readers)` | For the serving module: `GROUP_READERS`, and whether a verified service token is one of them (`svc_<name>`) |
 | `MembersRoute`, `OfRoute`, `Feature`, `Owner`, `Member` | The route patterns, the manifest feature and the roles |
 
-An answer's groups whose reference doesn't name the module that answered are dropped. Whether a module lists the feature is cached for five minutes.
+An answer's groups whose reference doesn't name the module that answered are dropped. The client never reads a manifest, which takes a person's token: `GROUP_MODULES` names the group modules, and one whose routes answer `404` has no groups.
 
 ### `httpjson`
 

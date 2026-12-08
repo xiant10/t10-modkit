@@ -14,15 +14,15 @@ import (
 
 func token(context.Context) (string, error) { return "svc-token", nil }
 
-// module serves a manifest with the given features and the two routes.
+// module serves the two routes, or answers 404 to them without the feature.
 func module(t *testing.T, features string, calls *atomic.Int32, status int) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/module" {
-			w.Write([]byte(`{"id":"x","features":[` + features + `]}`))
+		calls.Add(1)
+		if !strings.Contains(features, `"groups"`) {
+			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		calls.Add(1)
 		if r.Header.Get("Authorization") != "Bearer svc-token" {
 			t.Errorf("token = %q", r.Header.Get("Authorization"))
 		}
@@ -63,12 +63,14 @@ func TestRoutesByModuleID(t *testing.T) {
 	if err != nil || len(of) != 1 || of[0].Name != "Platform" {
 		t.Fatalf("GroupsOf = %+v, %v", of, err)
 	}
-	// A module without the feature has no groups and isn't asked.
+	// A module without the feature answers 404 and has no groups.
 	if of, err := c.GroupsOf(context.Background(), "ten_acme", "sales:deal:d_1"); err != nil || len(of) != 0 {
 		t.Fatalf("GroupsOf(sales) = %+v, %v", of, err)
 	}
-	if salesCalls.Load() != 0 {
-		t.Fatalf("sales was called %d times", salesCalls.Load())
+	// A module that isn't configured isn't called.
+	before := collabCalls.Load() + salesCalls.Load()
+	if of, err := c.GroupsOf(context.Background(), "ten_acme", "billing:invoice:in_1"); err != nil || len(of) != 0 || collabCalls.Load()+salesCalls.Load() != before {
+		t.Fatalf("GroupsOf(billing) = %+v, %v", of, err)
 	}
 }
 

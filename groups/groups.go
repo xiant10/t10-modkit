@@ -6,8 +6,10 @@
 // their URLs, and routes a record reference by the module ID in its first segment.
 //
 // Membership is read live, never cached, so someone who leaves a group stops reaching
-// what belongs to it on the next request. Only whether a module lists the feature is
-// cached, for five minutes.
+// what belongs to it on the next request. A module's manifest takes a person's token,
+// which a service asking for itself doesn't hold, so the client never reads it: it's
+// configured with the group modules only, and a module whose routes answer 404 doesn't
+// serve the feature and has no groups.
 package groups
 
 import (
@@ -20,7 +22,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/xiant10/t10-modkit/verifier"
@@ -60,6 +61,8 @@ var (
 	ErrForbidden = errors.New("groups: not a listed reader")
 	// ErrUnavailable is a module that didn't answer, or answered something else.
 	ErrUnavailable = errors.New("groups: module unavailable")
+	// errNoFeature is a module without the routes: it has no groups.
+	errNoFeature = errors.New("groups: not served")
 )
 
 // ParseModules reads `id=url,id=url`, as GROUP_MODULES holds it.
@@ -100,18 +103,7 @@ type Client struct {
 	modules map[string]string
 	token   func(context.Context) (string, error)
 	http    *http.Client
-	now     func() time.Time
-
-	mu       sync.Mutex
-	features map[string]featureSeen
 }
-
-type featureSeen struct {
-	has bool
-	at  time.Time
-}
-
-const featureTTL = 5 * time.Minute
 
 // NewClient asks the modules (ID to base URL) with tokens from token. A nil
 // httpClient gets one with a 3-second timeout.
@@ -119,7 +111,7 @@ func NewClient(modules map[string]string, token func(context.Context) (string, e
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 3 * time.Second}
 	}
-	return &Client{modules: modules, token: token, http: httpClient, now: time.Now, features: map[string]featureSeen{}}
+	return &Client{modules: modules, token: token, http: httpClient}
 }
 
 // Modules are the configured module IDs, sorted.
@@ -132,22 +124,17 @@ func (c *Client) Modules() []string {
 	return ids
 }
 
-// MembersOf is every group the principal is an active member of, across the modules
-// that list the feature, in module order. A module that fails makes the whole call
+// MembersOf is every group the principal is an active member of, across the configured
+// modules, in module order. A module that fails makes the whole call
 // fail, so a caller never mistakes an outage for having left a group.
 func (c *Client) MembersOf(ctx context.Context, tenant, principal string) ([]Group, error) {
 	var all []Group
 	for _, id := range c.Modules() {
-		has, err := c.hasFeature(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		if !has {
-			continue
-		}
 		var a Answer
 		path := strings.Replace(MembersRoute, "{principal}", url.PathEscape(principal), 1)
-		if err := c.get(ctx, c.modules[id]+path+"?tenant="+url.QueryEscape(tenant), &a); err != nil {
+		if err := c.get(ctx, c.modules[id]+path+"?tenant="+url.QueryEscape(tenant), &a); errors.Is(err, errNoFeature) {
+			continue
+		} else if err != nil {
 			return nil, err
 		}
 		all = append(all, keep(id, a.Groups)...)
@@ -156,20 +143,18 @@ func (c *Client) MembersOf(ctx context.Context, tenant, principal string) ([]Gro
 }
 
 // GroupsOf is the groups a record belongs to, from the module its reference names.
-// A reference to a module that isn't configured, or doesn't list the feature, has
-// none, and that module isn't called.
+// A reference to a module that isn't configured has none, and nothing is called; one
+// to a module that answers 404 has none too.
 func (c *Client) GroupsOf(ctx context.Context, tenant, ref string) ([]Group, error) {
 	id, _, ok := strings.Cut(ref, ":")
 	base, known := c.modules[id]
 	if !ok || !known || strings.Count(ref, ":") != 2 {
 		return nil, nil
 	}
-	has, err := c.hasFeature(ctx, id)
-	if err != nil || !has {
-		return nil, err
-	}
 	var a Answer
-	if err := c.get(ctx, base+OfRoute+"?tenant="+url.QueryEscape(tenant)+"&ref="+url.QueryEscape(ref), &a); err != nil {
+	if err := c.get(ctx, base+OfRoute+"?tenant="+url.QueryEscape(tenant)+"&ref="+url.QueryEscape(ref), &a); errors.Is(err, errNoFeature) {
+		return nil, nil
+	} else if err != nil {
 		return nil, err
 	}
 	return keep(id, a.Groups), nil
@@ -185,35 +170,6 @@ func keep(id string, gs []Group) []Group {
 		}
 	}
 	return out
-}
-
-func (c *Client) hasFeature(ctx context.Context, id string) (bool, error) {
-	c.mu.Lock()
-	seen, ok := c.features[id]
-	c.mu.Unlock()
-	if ok && c.now().Sub(seen.at) < featureTTL {
-		return seen.has, nil
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.modules[id]+"/v1/module", nil)
-	if err != nil {
-		return false, ErrUnavailable
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return false, ErrUnavailable
-	}
-	defer resp.Body.Close()
-	var m struct {
-		Features []string `json:"features"`
-	}
-	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&m) != nil {
-		return false, ErrUnavailable
-	}
-	has := slices.Contains(m.Features, Feature)
-	c.mu.Lock()
-	c.features[id] = featureSeen{has: has, at: c.now()}
-	c.mu.Unlock()
-	return has, nil
 }
 
 func (c *Client) get(ctx context.Context, u string, into *Answer) error {
@@ -234,6 +190,8 @@ func (c *Client) get(ctx context.Context, u string, into *Answer) error {
 	switch {
 	case resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusUnauthorized:
 		return ErrForbidden
+	case resp.StatusCode == http.StatusNotFound:
+		return errNoFeature
 	case resp.StatusCode != http.StatusOK:
 		return ErrUnavailable
 	}
