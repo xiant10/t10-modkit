@@ -8,8 +8,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-
-	"github.com/xiant10/t10-modkit/verifier"
 )
 
 func token(context.Context) (string, error) { return "svc-token", nil }
@@ -120,10 +118,10 @@ func TestParse(t *testing.T) {
 	if len(readers) != 2 {
 		t.Fatalf("ParseReaders = %v", readers)
 	}
-	if !Reader(&verifier.Identity{ServiceID: "svc_t10-memory"}, readers) {
+	if !Reader("svc_t10-memory", readers) {
 		t.Error("t10-memory not a reader")
 	}
-	if Reader(&verifier.Identity{ServiceID: "svc_t10-knowledge"}, readers) || Reader(&verifier.Identity{UserID: "usr_a"}, readers) || Reader(nil, readers) {
+	if Reader("svc_t10-knowledge", readers) || Reader("", readers) {
 		t.Error("a non-reader passed")
 	}
 }

@@ -23,8 +23,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/xiant10/t10-modkit/verifier"
 )
 
 // Routes a module that lists the feature serves.
@@ -212,11 +210,12 @@ func ParseReaders(s string) []string {
 	return out
 }
 
-// Reader says whether a verified token is a service listed in readers. auth-server's
-// subject for a service is svc_ and its name, such as svc_t10-memory.
-func Reader(who *verifier.Identity, readers []string) bool {
-	if who == nil || who.ServiceID == "" {
+// Reader says whether a verified token's service ID names a service listed in readers.
+// auth-server's subject for a service is svc_ and its name, such as svc_t10-memory; a
+// person's or an agent's token has no service ID.
+func Reader(serviceID string, readers []string) bool {
+	if serviceID == "" {
 		return false
 	}
-	return slices.Contains(readers, strings.TrimPrefix(who.ServiceID, "svc_"))
+	return slices.Contains(readers, strings.TrimPrefix(serviceID, "svc_"))
 }
