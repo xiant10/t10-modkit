@@ -256,6 +256,34 @@ A copy of `auth-server/verifier`, because Go can't import `t10-auth-server`; the
 | `New(Config)`, `Verify(ctx, token)` | A verifier, and a token's `Identity`: a person, an agent acting for one, or a service |
 | `Identity.Platform`, `PlatformTenant` | True only for a delegated token from a platform grant: the signed `plat` claim, a root grant auth-server reports as `platform`, and the reserved tenant `platform`. Check this, never the tenant string |
 
+### `textsearch`
+
+Word search that needs nothing but Postgres, moved from t10-knowledge when t10-memory needed the same. Chinese, Japanese and Korean text, which has no spaces, becomes overlapping two-character pieces; other text becomes whole lowercase words with simple English plurals folded. A question and the text it's asked of are turned into terms the same way, so a question with no spaces still matches.
+
+| Name | Does |
+| --- | --- |
+| `Terms(text)` | A text's distinct terms in order: words, and single characters and two-character pieces of Chinese, Japanese and Korean, so a one-character question (税) finds the text it's part of |
+| `Vector(text)`, `VectorWithin(text, max)` | The terms as a tsvector literal to cast with `::tsvector`, optionally within `max` bytes, keeping the start |
+| `QueryTerms(question)`, `Query(question)` | A question's terms, and the same as a tsquery matching any of them, `""` when it has none |
+| `Phrases(question)` | Quoted text and code-like tokens to match exactly, lowercased |
+| `Stem(word)` | Folds simple English plurals |
+| `Headings(text)` | Lines that look like section titles, with their offsets |
+
+### `groups`
+
+The optional `groups` feature of the module contract ([`contracts/module/README.md`](https://github.com/xiant10/t10/blob/main/contracts/module/README.md), "Groups"). A module that keeps groups of members serves `GET /internal/v1/groups/members/{principal}?tenant=` (every group the principal is an active member of, with `role` `owner` or `member`) and `GET /internal/v1/groups/of?tenant=&ref=` (the groups a record belongs to), both answering `{groups: [{ref, name, role?}]}`, only to the services it lists as readers. Membership is read live, never cached.
+
+| Name | Does |
+| --- | --- |
+| `ParseModules(s)` | Reads `id=url,id=url` (`GROUP_MODULES`) |
+| `NewClient(modules, token, httpClient)` | A client asking those modules with the service's own token |
+| `Client.MembersOf(ctx, tenant, principal)` | Every group the principal is in, across the modules whose manifest lists `groups`. Any module failing fails the call (`ErrUnavailable`, or `ErrForbidden` for a refused reader), so an outage never reads as having left a group |
+| `Client.GroupsOf(ctx, tenant, ref)` | The groups a record belongs to, from the module its reference's first segment names. A module not configured, or not listing `groups`, has none and isn't called |
+| `ParseReaders(s)`, `Reader(identity, readers)` | For the serving module: `GROUP_READERS`, and whether a verified service token is one of them (`svc_<name>`) |
+| `MembersRoute`, `OfRoute`, `Feature`, `Owner`, `Member` | The route patterns, the manifest feature and the roles |
+
+An answer's groups whose reference doesn't name the module that answered are dropped. Whether a module lists the feature is cached for five minutes.
+
 ### `httpjson`
 
 The JSON bodies of t10's APIs, and the one error body they answer with: `{"error": "<snake_case code>", "message": "<optional sentence>"}`. OAuth endpoints and OpenAI-compatible routes keep the shape their protocol fixes.
