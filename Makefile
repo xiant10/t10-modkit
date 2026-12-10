@@ -20,9 +20,9 @@ lint:
 test: test-web
 	TEST_DATABASE_URL= go test ./...
 
-# The web kit's ontology client, against the Go client's recorded answers (Node 24).
+# The web kit's ontology client, against the Go client's recorded answers, and its Chinese spacing (Node 24).
 test-web:
-	node --test ontology/testdata/client/replay.test.ts ontology/testdata/merged/merge.test.ts
+	node --test ontology/testdata/client/replay.test.ts ontology/testdata/merged/merge.test.ts testdata/web/spacing.test.ts
 
 # Each test rebuilds its schema, so packages run one at a time.
 test-db:
